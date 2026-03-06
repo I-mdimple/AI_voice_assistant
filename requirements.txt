@@ -1,0 +1,15 @@
+# NOVA Voice Assistant — Requirements
+# Install: pip install -r requirements.txt
+
+flask>=3.0.0
+flask-cors>=4.0.0
+pyttsx3>=2.90         # Offline text-to-speech (no API key needed)
+
+# ── Optional: upgrade TTS quality ─────────────────────────────────────────────
+# For much better voice quality, optionally install one of:
+#
+# gTTS (Google TTS — requires internet):
+#   pip install gtts pygame
+#
+# ElevenLabs (premium, requires API key):
+#   pip install elevenlabs

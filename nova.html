@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NOVA — Voice Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;600;700&family=Exo+2:ital,wght@0,200;0,400;0,700;1,300&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:        #030612;
+    --surface:   #070e24;
+    --card:      #0b1530;
+    --border:    #1a2d5a;
+    --nova:      #00d4ff;
+    --nova2:     #0066ff;
+    --accent:    #ff3cac;
+    --gold:      #ffd700;
+    --text:      #c8deff;
+    --muted:     #4a6080;
+    --glow:      0 0 30px rgba(0,212,255,0.35);
+    --glow-sm:   0 0 12px rgba(0,212,255,0.2);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Exo 2', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── STARFIELD ── */
+  #stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .star {
+    position: absolute;
+    border-radius: 50%;
+    background: white;
+    animation: twinkle var(--d, 3s) ease-in-out infinite;
+  }
+  @keyframes twinkle {
+    0%,100% { opacity: var(--min, 0.1); transform: scale(1); }
+    50%      { opacity: var(--max, 0.8); transform: scale(1.3); }
+  }
+
+  /* ── LAYOUT ── */
+  .app {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-height: 100vh;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 28px 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .logo-ring {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    border: 2px solid var(--nova);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: var(--glow);
+    animation: spinRing 8s linear infinite;
+    position: relative;
+  }
+  .logo-ring::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    border: 1px solid var(--nova2);
+    animation: spinRing 4s linear infinite reverse;
+  }
+  .logo-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--nova), var(--nova2));
+    box-shadow: 0 0 16px var(--nova);
+  }
+  @keyframes spinRing {
+    to { transform: rotate(360deg); }
+  }
+  .header-text h1 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: 6px;
+    color: var(--nova);
+    text-shadow: var(--glow);
+    line-height: 1;
+  }
+  .header-text p {
+    font-size: 0.72rem;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+  .status-pill {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 0.72rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: all 0.3s;
+  }
+  .status-dot.online  { background: #00ff88; box-shadow: 0 0 8px #00ff88; }
+  .status-dot.listen  { background: var(--nova); box-shadow: 0 0 8px var(--nova); animation: pulse 1s ease-in-out infinite; }
+  .status-dot.think   { background: var(--gold); box-shadow: 0 0 8px var(--gold); animation: pulse 0.5s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.5)} }
+
+  /* ── MAIN ── */
+  main { display: flex; flex-direction: column; gap: 24px; padding: 20px 0; }
+
+  /* ── ORB ── */
+  .orb-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 10px 0;
+  }
+
+  .orb-wrap {
+    position: relative;
+    width: 200px; height: 200px;
+    cursor: pointer;
+  }
+  .orb-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1.5px solid var(--nova);
+    opacity: 0.3;
+    animation: orbRing 3s ease-in-out infinite;
+  }
+  .orb-ring:nth-child(2) { inset: -14px; animation-delay: -1s; opacity: 0.2; }
+  .orb-ring:nth-child(3) { inset: -28px; animation-delay: -2s; opacity: 0.1; }
+  @keyframes orbRing {
+    0%,100% { transform: scale(1);   opacity: 0.3; }
+    50%      { transform: scale(1.05); opacity: 0.15; }
+  }
+  .orb {
+    position: absolute;
+    inset: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%,
+      rgba(0,212,255,0.25) 0%,
+      rgba(0,102,255,0.15) 40%,
+      rgba(3,6,18,0.9) 100%
+    );
+    border: 1.5px solid rgba(0,212,255,0.4);
+    box-shadow: var(--glow), inset 0 0 40px rgba(0,212,255,0.08);
+    transition: all 0.3s;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .orb::after {
+    content: '';
+    position: absolute;
+    top: 18%; left: 20%;
+    width: 30%; height: 20%;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+    transform: rotate(-30deg);
+    pointer-events: none;
+  }
+
+  /* waveform bars inside orb */
+  .wave-bars {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 60px;
+  }
+  .wave-bar {
+    width: 4px;
+    border-radius: 2px;
+    background: var(--nova);
+    height: 6px;
+    transition: height 0.15s ease;
+    box-shadow: 0 0 6px var(--nova);
+  }
+  .orb.idle .wave-bar       { animation: idleWave var(--d) ease-in-out infinite; }
+  .orb.listening .wave-bar  { animation: listenWave var(--d) ease-in-out infinite; }
+  .orb.speaking .wave-bar   { animation: speakWave var(--d) ease-in-out infinite; }
+  .orb.thinking .wave-bar   { animation: thinkWave var(--d) ease-in-out infinite; }
+
+  @keyframes idleWave    { 0%,100%{height:6px}  50%{height:14px} }
+  @keyframes listenWave  { 0%,100%{height:8px}  50%{height:52px} }
+  @keyframes speakWave   { 0%,100%{height:12px} 25%{height:48px} 75%{height:30px} }
+  @keyframes thinkWave   { 0%,100%{height:20px} 50%{height:8px} }
+
+  .orb.listening { border-color: rgba(0,212,255,0.9); box-shadow: 0 0 50px rgba(0,212,255,0.5), inset 0 0 40px rgba(0,212,255,0.15); }
+  .orb.speaking  { border-color: rgba(255,60,172,0.9); box-shadow: 0 0 50px rgba(255,60,172,0.5), inset 0 0 40px rgba(255,60,172,0.1); }
+  .orb.speaking .wave-bar { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .orb.thinking  { border-color: rgba(255,215,0,0.7); box-shadow: 0 0 40px rgba(255,215,0,0.3); }
+  .orb.thinking .wave-bar { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+
+  .orb-label {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.8rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--muted);
+    transition: color 0.3s;
+  }
+  .orb-label.active { color: var(--nova); }
+
+  /* ── WAKE WORD BADGE ── */
+  .wake-badge {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 20px;
+    font-size: 0.8rem;
+    letter-spacing: 1px;
+  }
+  .wake-badge .kw {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1rem;
+    color: var(--nova);
+    font-weight: 700;
+    letter-spacing: 2px;
+  }
+  #wakeLed {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--muted);
+    transition: all 0.3s;
+  }
+  #wakeLed.on { background: #00ff88; box-shadow: 0 0 10px #00ff88; }
+
+  /* ── TRANSCRIPT ── */
+  .transcript-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    min-height: 60px;
+    position: relative;
+    overflow: hidden;
+  }
+  .transcript-box::before {
+    content: 'YOU SAID';
+    position: absolute;
+    top: 12px; right: 16px;
+    font-size: 0.6rem;
+    letter-spacing: 3px;
+    color: var(--muted);
+  }
+  #transcript {
+    font-size: 1.05rem;
+    color: var(--text);
+    font-style: italic;
+    min-height: 28px;
+    line-height: 1.5;
+  }
+  #transcript.placeholder { color: var(--muted); font-style: normal; font-size: 0.85rem; }
+
+  /* ── RESPONSE CARD ── */
+  .response-area {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 0;
+    overflow: hidden;
+    transition: all 0.4s;
+    min-height: 90px;
+  }
+  .response-header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 20px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .response-icon { font-size: 1.4rem; }
+  .response-type {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.72rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .response-body { padding: 16px 20px 20px; }
+
+  #jokeSetup {
+    font-size: 1.1rem;
+    color: var(--text);
+    line-height: 1.5;
+    display: none;
+  }
+  #jokePunchline {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--nova);
+    margin-top: 12px;
+    display: none;
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  #responseText {
+    font-size: 1.05rem;
+    color: var(--text);
+    line-height: 1.6;
+    display: none;
+  }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .btn {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 28px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--nova2), var(--nova));
+    color: #000;
+    box-shadow: 0 4px 20px rgba(0,212,255,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(0,212,255,0.5); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-secondary {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--nova); color: var(--nova); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+  /* ── HISTORY ── */
+  .history-section { padding-bottom: 20px; }
+  .section-label {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  #historyList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 220px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .history-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    display: flex; gap: 10px; align-items: flex-start;
+    animation: fadeSlide 0.3s ease;
+  }
+  @keyframes fadeSlide { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform:none; } }
+  .history-emoji { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+  .history-text { color: var(--muted); line-height: 1.4; }
+  .history-text strong { color: var(--text); }
+
+  /* ── FOOTER ── */
+  footer {
+    padding: 16px 0 24px;
+    text-align: center;
+    font-size: 0.65rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── SCAN LINE EFFECT ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.015) 2px,
+      rgba(0,0,0,0.015) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── NOTIFICATION ── */
+  #notif {
+    position: fixed;
+    top: 20px; right: 20px;
+    background: var(--card);
+    border: 1px solid var(--nova);
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 0.82rem;
+    color: var(--nova);
+    letter-spacing: 1px;
+    box-shadow: var(--glow);
+    transform: translateX(120%);
+    transition: transform 0.3s ease;
+    z-index: 100;
+    max-width: 280px;
+  }
+  #notif.show { transform: translateX(0); }
+</style>
+</head>
+<body>
+
+<!-- Starfield -->
+<div id="stars"></div>
+
+<!-- Notification -->
+<div id="notif"></div>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-ring"><div class="logo-dot"></div></div>
+    <div class="header-text">
+      <h1>NOVA</h1>
+      <p>Intelligent Voice Assistant</p>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">OFFLINE</span>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- ORB -->
+    <div class="orb-section">
+      <div class="orb-wrap" onclick="toggleListen()">
+        <div class="orb-ring"></div>
+        <div class="orb-ring"></div>
+        <div class="orb-ring"></div>
+        <div class="orb idle" id="orb">
+          <div class="wave-bars" id="waveBars"></div>
+        </div>
+      </div>
+      <div class="orb-label" id="orbLabel">Click orb or say "Hey Nova"</div>
+
+      <div class="wake-badge">
+        <div id="wakeLed"></div>
+        <span>Wake word:</span>
+        <span class="kw">HEY NOVA</span>
+        <span style="color:var(--muted);font-size:0.75rem;" id="wakeStatus">— listening in background</span>
+      </div>
+    </div>
+
+    <!-- TRANSCRIPT -->
+    <div class="transcript-box">
+      <div id="transcript" class="placeholder">Say "Hey Nova" or click the orb to start…</div>
+    </div>
+
+    <!-- RESPONSE -->
+    <div class="response-area" id="responseArea">
+      <div class="response-header">
+        <div class="response-icon" id="responseIcon">🤖</div>
+        <div class="response-type" id="responseType">Awaiting command</div>
+      </div>
+      <div class="response-body">
+        <div id="jokeSetup"></div>
+        <div id="jokePunchline"></div>
+        <div id="responseText"></div>
+      </div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="controls">
+      <button class="btn btn-primary" id="btnListen" onclick="toggleListen()">🎙️ &nbsp;Start Listening</button>
+      <button class="btn btn-secondary" onclick="quickCommand('tell me a joke')">😂 &nbsp;Random Joke</button>
+      <button class="btn btn-secondary" onclick="quickCommand('give me a fun fact')">🤯 &nbsp;Fun Fact</button>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="history-section">
+      <div class="section-label">Conversation History</div>
+      <div id="historyList">
+        <div class="history-item">
+          <div class="history-emoji">👋</div>
+          <div class="history-text"><strong>Nova is ready.</strong> Say "Hey Nova" to begin.</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer>NOVA v1.0 &nbsp;·&nbsp; Python + Web UI &nbsp;·&nbsp; Wake Word Active</footer>
+</div>
+
+<script>
+// ─── STARFIELD ────────────────────────────────────────────────────────────────
+(function(){
+  const s=document.getElementById('stars');
+  for(let i=0;i<120;i++){
+    const d=document.createElement('div');
+    d.className='star';
+    const size=Math.random()*2+0.5;
+    d.style.cssText=`
+      width:${size}px;height:${size}px;
+      top:${Math.random()*100}%;left:${Math.random()*100}%;
+      --d:${2+Math.random()*4}s;
+      --min:${0.05+Math.random()*0.1};
+      --max:${0.5+Math.random()*0.5};
+      animation-delay:-${Math.random()*5}s;
+    `;
+    s.appendChild(d);
+  }
+})();
+
+// ─── WAVE BARS ────────────────────────────────────────────────────────────────
+(function(){
+  const w=document.getElementById('waveBars');
+  for(let i=0;i<12;i++){
+    const b=document.createElement('div');
+    b.className='wave-bar';
+    b.style.setProperty('--d', `${0.4+Math.random()*0.8}s`);
+    b.style.animationDelay=`-${Math.random()*1}s`;
+    w.appendChild(b);
+  }
+})();
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+const BACKEND   = 'http://localhost:5000';
+const WAKE_WORD = 'hey nova';
+
+let recognition     = null;
+let wakeRecognition = null;
+let isListening     = false;
+let backendOnline   = false;
+let wakeActive      = false;
+
+// ─── ELEMENTS ─────────────────────────────────────────────────────────────────
+const orb          = document.getElementById('orb');
+const orbLabel     = document.getElementById('orbLabel');
+const transcript   = document.getElementById('transcript');
+const statusDot    = document.getElementById('statusDot');
+const statusText   = document.getElementById('statusText');
+const btnListen    = document.getElementById('btnListen');
+const wakeLed      = document.getElementById('wakeLed');
+const wakeStatus   = document.getElementById('wakeStatus');
+const responseIcon = document.getElementById('responseIcon');
+const responseType = document.getElementById('responseType');
+const jokeSetup    = document.getElementById('jokeSetup');
+const jokePunch    = document.getElementById('jokePunchline');
+const respText     = document.getElementById('responseText');
+const histList     = document.getElementById('historyList');
+const notif        = document.getElementById('notif');
+
+// ─── BACKEND PING ─────────────────────────────────────────────────────────────
+async function checkBackend(){
+  try {
+    const r = await fetch(`${BACKEND}/ping`, {signal: AbortSignal.timeout(2000)});
+    if(r.ok){
+      backendOnline = true;
+      statusDot.className = 'status-dot online';
+      statusText.textContent = 'ONLINE';
+    }
+  } catch(e){
+    backendOnline = false;
+    statusDot.className = 'status-dot';
+    statusText.textContent = 'OFFLINE';
+  }
+}
+checkBackend();
+setInterval(checkBackend, 5000);
+
+// ─── NOTIFICATION ─────────────────────────────────────────────────────────────
+let notifTimer;
+function showNotif(msg){
+  notif.textContent = msg;
+  notif.classList.add('show');
+  clearTimeout(notifTimer);
+  notifTimer = setTimeout(()=>notif.classList.remove('show'), 3000);
+}
+
+// ─── SET ORB STATE ────────────────────────────────────────────────────────────
+function setOrbState(state, label){
+  orb.className = `orb ${state}`;
+  orbLabel.textContent = label;
+  orbLabel.className = `orb-label ${state!=='idle'?'active':''}`;
+  // status dot
+  if(state==='listening') { statusDot.className='status-dot listen'; statusText.textContent='LISTENING'; }
+  else if(state==='thinking') { statusDot.className='status-dot think'; statusText.textContent='THINKING'; }
+  else if(state==='speaking') { statusDot.className='status-dot listen'; statusText.textContent='SPEAKING'; }
+  else if(backendOnline) { statusDot.className='status-dot online'; statusText.textContent='ONLINE'; }
+}
+
+// ─── SPEECH RECOGNITION ───────────────────────────────────────────────────────
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+if(!SpeechRec) showNotif('⚠️ Speech recognition not supported in this browser');
+
+// MAIN recognition
+function buildMainRecognition(){
+  if(!SpeechRec) return null;
+  const r = new SpeechRec();
+  r.continuous = false;
+  r.interimResults = true;
+  r.lang = 'en-US';
+
+  r.onstart = () => {
+    isListening = true;
+    setOrbState('listening', 'Listening… speak now');
+    btnListen.textContent = '⏹  Stop Listening';
+    transcript.textContent = '…';
+    transcript.classList.remove('placeholder');
+  };
+
+  r.onresult = (e) => {
+    let interim='', final='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal) final += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    transcript.textContent = final || interim;
+    if(final){ sendCommand(final); r.stop(); }
+  };
+
+  r.onerror = (e) => { stopListening(); showNotif(`🎤 Mic error: ${e.error}`); };
+  r.onend   = ()  => { stopListening(); };
+  return r;
+}
+
+// WAKE WORD recognition (continuous background)
+function startWakeWord(){
+  if(!SpeechRec) return;
+  wakeRecognition = new SpeechRec();
+  wakeRecognition.continuous = true;
+  wakeRecognition.interimResults = true;
+  wakeRecognition.lang = 'en-US';
+
+  wakeRecognition.onresult = (e) => {
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t = e.results[i][0].transcript.toLowerCase();
+      if(t.includes('hey nova') || t.includes('hey nova')){
+        wakeRecognition.stop();
+        showNotif('✨ Wake word detected!');
+        wakeLed.classList.remove('on');
+        wakeStatus.textContent = '— activated!';
+        setTimeout(startMainListening, 400);
+        return;
+      }
+    }
+  };
+  wakeRecognition.onend = () => {
+    if(!isListening){
+      // restart wake word listener
+      setTimeout(startWakeWord, 500);
+    }
+  };
+  wakeRecognition.onerror = () => setTimeout(startWakeWord, 2000);
+  wakeRecognition.start();
+  wakeActive = true;
+  wakeLed.classList.add('on');
+  wakeStatus.textContent = '— listening in background';
+}
+
+function startMainListening(){
+  if(isListening) return;
+  if(wakeRecognition){ try{wakeRecognition.stop();}catch(e){} }
+  recognition = buildMainRecognition();
+  if(recognition) recognition.start();
+}
+
+function stopListening(){
+  isListening = false;
+  setOrbState('idle', 'Click orb or say "Hey Nova"');
+  btnListen.textContent = '🎙️  Start Listening';
+  // restart wake word
+  setTimeout(startWakeWord, 800);
+}
+
+function toggleListen(){
+  if(isListening){
+    if(recognition) recognition.stop();
+    stopListening();
+  } else {
+    startMainListening();
+  }
+}
+
+// ─── SEND COMMAND ─────────────────────────────────────────────────────────────
+async function sendCommand(text){
+  setOrbState('thinking', 'Processing…');
+  transcript.textContent = text;
+
+  // Hide previous response
+  jokeSetup.style.display='none';
+  jokePunch.style.display='none';
+  respText.style.display='none';
+
+  if(!backendOnline){
+    // fallback client-side
+    const res = clientFallback(text);
+    displayResponse(res);
+    clientSpeak(res);
+    addHistory(res);
+    setTimeout(()=>setOrbState('idle','Click orb or say "Hey Nova"'), 2000);
+    return;
+  }
+
+  try {
+    const r = await fetch(`${BACKEND}/command`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text})
+    });
+    const data = await r.json();
+    displayResponse(data);
+    addHistory(data);
+    setTimeout(()=>setOrbState('idle','Click orb or say "Hey Nova"'), 2000);
+  } catch(e){
+    const res = clientFallback(text);
+    displayResponse(res);
+    clientSpeak(res);
+    addHistory(res);
+    setTimeout(()=>setOrbState('idle','Click orb or say "Hey Nova"'), 2000);
+  }
+}
+
+function quickCommand(text){
+  if(wakeRecognition){ try{wakeRecognition.stop();}catch(e){} }
+  transcript.textContent = text;
+  transcript.classList.remove('placeholder');
+  sendCommand(text);
+}
+
+// ─── DISPLAY RESPONSE ────────────────────────────────────────────────────────
+const TYPE_LABELS = {
+  joke:'Joke Time', fact:'Fun Fact', greeting:'Hey There',
+  time:'Current Time', date:'Today\'s Date', identity:'About Nova',
+  thanks:'You\'re Welcome', bye:'Goodbye', unknown:'Hmm…'
+};
+
+function displayResponse(data){
+  setOrbState('speaking', 'Speaking…');
+  responseIcon.textContent = data.emoji || '🤖';
+  responseType.textContent = TYPE_LABELS[data.type] || data.type || 'Response';
+
+  jokeSetup.style.display='none';
+  jokePunch.style.display='none';
+  jokePunch.style.opacity='0';
+  respText.style.display='none';
+
+  if(data.type==='joke'){
+    jokeSetup.textContent  = data.setup;
+    jokeSetup.style.display = 'block';
+    // reveal punchline after delay
+    setTimeout(()=>{
+      jokePunch.textContent  = '👉 ' + data.punchline;
+      jokePunch.style.display = 'block';
+      setTimeout(()=>{ jokePunch.style.opacity='1'; }, 50);
+    }, 1800);
+  } else {
+    respText.textContent = data.text || '';
+    respText.style.display = 'block';
+  }
+}
+
+// ─── CLIENT FALLBACK (no backend) ─────────────────────────────────────────────
+const JOKES_JS = [
+  {s:"Why don't scientists trust atoms?", p:"Because they make up everything!"},
+  {s:"Why did the scarecrow win an award?", p:"He was outstanding in his field!"},
+  {s:"What do you call a fake noodle?", p:"An impasta!"},
+  {s:"Why can't you give Elsa a balloon?", p:"Because she'll let it go!"},
+  {s:"What do you call a fish without eyes?", p:"A fsh!"},
+];
+const FACTS_JS = [
+  "Honey never spoils — 3,000-year-old honey found in Egyptian tombs was still edible!",
+  "A group of flamingos is called a 'flamboyance.'",
+  "Octopuses have three hearts, blue blood, and can taste with their arms!",
+  "Scotland's national animal is the unicorn.",
+  "Penguins propose to their mates with a pebble. 🐧",
+  "Sea otters hold hands while sleeping so they don't drift apart.",
+];
+
+function clientFallback(text){
+  const t = text.toLowerCase();
+  if(t.includes('joke')||t.includes('funny')||t.includes('laugh')){
+    const j=JOKES_JS[Math.floor(Math.random()*JOKES_JS.length)];
+    return {type:'joke',setup:j.s,punchline:j.p,emoji:'😂'};
+  }
+  if(t.includes('fact')||t.includes('interesting')||t.includes('cool')){
+    return {type:'fact',text:FACTS_JS[Math.floor(Math.random()*FACTS_JS.length)],emoji:'🤯'};
+  }
+  if(t.includes('time')){
+    const now=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+    return {type:'time',text:`The current time is ${now}.`,emoji:'🕐'};
+  }
+  if(t.includes('date')||t.includes('today')){
+    const d=new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+    return {type:'date',text:`Today is ${d}.`,emoji:'📅'};
+  }
+  return {type:'unknown',text:"Try asking for a joke or a fun fact!",emoji:'🤔'};
+}
+
+// ─── BROWSER TTS FALLBACK ─────────────────────────────────────────────────────
+function clientSpeak(data){
+  if(!window.speechSynthesis) return;
+  const utt = new SpeechSynthesisUtterance();
+  if(data.type==='joke') utt.text = data.setup + ' ... ' + data.punchline;
+  else utt.text = data.text || '';
+  utt.rate = 1.0; utt.pitch = 1.1; utt.volume = 1;
+  window.speechSynthesis.speak(utt);
+}
+
+// ─── HISTORY ─────────────────────────────────────────────────────────────────
+function addHistory(data){
+  const div=document.createElement('div');
+  div.className='history-item';
+  let preview = data.type==='joke' ? `${data.setup}` : (data.text||'');
+  if(preview.length>80) preview=preview.slice(0,80)+'…';
+  div.innerHTML=`<div class="history-emoji">${data.emoji||'💬'}</div><div class="history-text"><strong>${TYPE_LABELS[data.type]||data.type}</strong> — ${preview}</div>`;
+  histList.insertBefore(div, histList.firstChild);
+  if(histList.children.length>12) histList.removeChild(histList.lastChild);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+window.addEventListener('load', ()=>{
+  setTimeout(startWakeWord, 1000);
+  // browser TTS greeting
+  if(window.speechSynthesis){
+    setTimeout(()=>{
+      const u = new SpeechSynthesisUtterance("Nova is online. Say Hey Nova or click the orb to begin!");
+      u.rate=1.0; u.pitch=1.1;
+      window.speechSynthesis.speak(u);
+    }, 1200);
+  }
+});
+</script>
+</body>
+</html>
